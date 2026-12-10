@@ -1,0 +1,16 @@
+{
+  "name": "Joke · Android 全屏歌词播放器",
+  "short_name": "Joke",
+  "description": "歌词按单字计时逐字亮起，三套样式，模组可装可卸，五个音源共用一个搜索框。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "assets/icon-120.png", "sizes": "120x120", "type": "image/png" },
+    { "src": "assets/icon512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

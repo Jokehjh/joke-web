@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Joke · Android 全屏歌词播放器</title>
+<meta name="description" content="Joke 是 Android 上的全屏歌词播放器。歌词按单字计时逐字亮起，内置纸片、贴纸、霓虹街三套样式，模组可装可卸，网易云、酷狗、QQ 音乐、Navidrome、本地库共用一个搜索框。v0.2.11，AGPL-3.0 开源。">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Joke">
+<link rel="preload" as="image" href="assets/shot_player.webp" fetchpriority="high">
+<link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+:root{
+  --bg:#ffffff;
+  --bg2:#f6f0fe;
+  --panel:#ffffff;
+  --ink:#171122;
+  --muted:#5c5468;
+  --dim:#7a7189;
+  --lav:#7b4fe0;
+  --lav2:#6335c9;
+  --line:rgba(23,17,34,.10);
+  --rail:250px;
+  --pad:clamp(18px,3.6vw,56px);
+  --font:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;overflow-x:clip;background:#fff}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:300;line-height:1.75;
+  -webkit-font-smoothing:antialiased;overflow-x:clip;width:100%;
+  -webkit-tap-highlight-color:transparent;text-rendering:optimizeLegibility}
+a{color:inherit;text-decoration:none}
+a,button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+a:focus{outline:none}
+a:focus-visible{outline:2px solid rgba(123,79,224,.7);outline-offset:3px;border-radius:6px}
+::selection{background:rgba(123,79,224,.16)}
+img{display:block;max-width:100%;height:auto}
+
+/* 背景：白色渐变 + 淡紫晕开 */
+.sky{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,#ffffff 0%,#fdfbff 34%,#f7f1fe 66%,#f2e9fd 100%)}
+.aurora{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;opacity:.85}
+.aurora i{position:absolute;display:block;width:48vmax;height:48vmax;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,rgba(163,118,255,.20),rgba(163,118,255,.06) 45%,transparent 70%);
+  will-change:transform}
+.aurora i:nth-child(1){left:-12%;top:-16%;animation:fl1 30s ease-in-out infinite}
+.aurora i:nth-child(2){right:-16%;top:10%;animation:fl2 38s ease-in-out infinite;
+  background:radial-gradient(circle at 50% 50%,rgba(198,160,255,.18),rgba(163,118,255,.05) 46%,transparent 72%)}
+@keyframes fl1{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(8vw,6vh,0) scale(1.12)}}
+@keyframes fl2{0%,100%{transform:translate3d(0,0,0) scale(1.04)}50%{transform:translate3d(-7vw,9vh,0) scale(.92)}}
+
+/* 框架 */
+.shell{position:relative;z-index:2;display:grid;grid-template-columns:var(--rail) minmax(0,1fr)}
+.rail{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;justify-content:space-between;
+  padding:26px 22px 24px;border-right:1px solid var(--line);z-index:40;
+  background:rgba(255,255,255,.92)}
+.rail-top{display:flex;flex-direction:column;gap:30px;min-width:0}
+.brand{display:flex;align-items:center;gap:11px}
+.brand img{width:31px;height:31px;border-radius:9px}
+.brand b{display:block;font-size:12.5px;font-weight:700;letter-spacing:.28em;color:var(--ink)}
+.brand em{display:block;font-style:normal;font-size:9px;letter-spacing:.14em;color:var(--dim);margin-top:3px}
+.idx{display:flex;flex-direction:column;gap:1px}
+.idx a{position:relative;display:flex;align-items:baseline;gap:10px;padding:8px 0;font-size:12.5px;color:var(--dim);transition:color .3s;white-space:nowrap}
+.idx a u{text-decoration:none;font-size:9px;letter-spacing:.08em;color:#b3a7c4;transition:color .3s;font-variant-numeric:tabular-nums}
+.idx a:hover,.idx a.on{color:var(--ink)}
+.idx a.on u{color:var(--lav)}
+.idx a::before{content:"";position:absolute;left:-22px;top:50%;height:1px;width:0;background:var(--lav);transition:width .4s cubic-bezier(.2,.8,.2,1)}
+.idx a.on::before{width:14px}
+.rail-foot{display:flex;flex-direction:column;gap:12px}
+.rail-note{font-size:10px;line-height:1.8;color:var(--dim);letter-spacing:.03em}
+.rail-cta{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;font-weight:500;padding:10px 14px;
+  color:var(--lav2);border:1px solid rgba(123,79,224,.28);border-radius:999px;background:rgba(123,79,224,.07);
+  transition:background .3s,border-color .3s,transform .3s}
+.rail-cta:hover{background:rgba(123,79,224,.13);border-color:rgba(123,79,224,.5)}
+.rail-cta:active{transform:scale(.97)}
+.main{min-width:0}
+
+/* 首屏 */
+.hero{position:relative;padding:clamp(40px,5.6vw,76px) var(--pad) clamp(30px,4vw,56px);overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:clamp(26px,4vw,60px);align-items:center;max-width:1220px;margin:0 auto}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:10px;letter-spacing:.3em;color:var(--dim)}
+.eyebrow s{display:block;width:5px;height:5px;border-radius:50%;background:var(--lav)}
+h1{margin-top:22px;font-size:clamp(36px,5vw,70px);font-weight:300;line-height:1.16;letter-spacing:.01em;color:var(--ink)}
+h1 span{display:block;overflow:hidden;padding-bottom:.06em}
+h1 span i{display:block;font-style:normal;transform:translateY(106%);transition:transform 1s cubic-bezier(.16,.84,.24,1)}
+h1 span:nth-child(2) i{transition-delay:.09s}
+.ready h1 span i{transform:translateY(0)}
+h1 .hl{color:var(--lav)}
+.hero-sub{margin-top:22px;font-size:clamp(13px,1.15vw,15.5px);line-height:1.95;color:var(--muted);max-width:520px}
+.cta{margin-top:30px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;font-size:13.5px;
+  letter-spacing:.03em;padding:13px 26px;white-space:nowrap;
+  transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s,background .3s,border-color .3s}
+.btn-main{background:linear-gradient(180deg,#8b56ee,#6533cf);color:#fff;font-weight:500;box-shadow:0 12px 26px -14px rgba(101,51,207,.75)}
+.btn-main:hover{transform:translateY(-2px);box-shadow:0 18px 34px -14px rgba(101,51,207,.8)}
+.btn-line{border:1px solid rgba(23,17,34,.16);color:var(--ink);background:rgba(255,255,255,.7)}
+.btn-line:hover{border-color:rgba(123,79,224,.45);background:rgba(123,79,224,.06);transform:translateY(-2px)}
+.btn:active{transform:scale(.975)}
+.specs{margin-top:26px;display:flex;flex-wrap:wrap;align-items:center;list-style:none;font-size:11px;color:var(--dim);letter-spacing:.1em}
+.specs li{display:flex;align-items:center}
+.specs li+li::before{content:"";width:1px;height:10px;background:rgba(23,17,34,.16);margin:0 12px}
+.hero-shot{position:relative;border-radius:18px;border:1px solid rgba(23,17,34,.09);overflow:hidden;background:#0e0a19;
+  box-shadow:0 30px 70px -40px rgba(78,48,140,.5),0 2px 10px rgba(78,48,140,.08);
+  transform:perspective(1400px) rotateY(-4deg);will-change:transform}
+.hero-shot img{width:100%}
+.hero-shot::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(150deg,rgba(255,255,255,.12),transparent 40%,transparent 76%,rgba(195,157,255,.1))}
+
+/* 跑马灯 */
+.band{position:relative;overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  padding:14px 0;background:rgba(123,79,224,.035)}
+.band-track{display:flex;width:max-content;animation:band 60s linear infinite;will-change:transform}
+.band-track span{display:flex;align-items:center;gap:16px;padding:0 26px;font-size:10.5px;letter-spacing:.28em;color:var(--dim);white-space:nowrap}
+.band-track span::after{content:"";width:3px;height:3px;border-radius:50%;background:rgba(123,79,224,.45)}
+@keyframes band{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+
+/* 段落 */
+.sec{position:relative;padding:clamp(52px,7.5vw,104px) var(--pad);scroll-margin-top:20px}
+.sec+.sec{border-top:1px solid rgba(23,17,34,.07)}
+.sec-head{max-width:720px}
+.kicker{display:flex;align-items:center;gap:13px;font-size:10px;letter-spacing:.3em;color:var(--lav)}
+.kicker::after{content:"";width:56px;height:1px;background:linear-gradient(90deg,rgba(123,79,224,.5),transparent)}
+h2{margin-top:16px;font-size:clamp(25px,3.3vw,44px);font-weight:300;line-height:1.38;letter-spacing:.01em;color:var(--ink)}
+h2 b{font-weight:500;color:var(--lav)}
+.sec-lead{margin-top:16px;font-size:clamp(12.5px,1.08vw,15px);color:var(--muted);line-height:1.95}
+.row{display:grid;grid-template-columns:repeat(12,1fr);gap:clamp(18px,2.4vw,34px);align-items:center;margin-top:clamp(26px,4vw,52px)}
+.row .media{grid-column:1/8;min-width:0}
+.row .text{grid-column:8/13;min-width:0}
+.row.flip .media{grid-column:6/13;order:2}
+.row.flip .text{grid-column:1/6;order:1}
+.frame{position:relative;border-radius:18px;padding:10px;border:1px solid rgba(23,17,34,.09);overflow:hidden;
+  background:#fff;box-shadow:0 24px 60px -44px rgba(78,48,140,.55),0 1px 4px rgba(78,48,140,.06)}
+.frame img{border-radius:11px;width:100%}
+.facts{list-style:none;margin-top:22px}
+.facts li{display:flex;gap:16px;align-items:baseline;padding:12px 0;border-top:1px solid rgba(23,17,34,.09);font-size:12.5px;color:var(--muted)}
+.facts li:last-child{border-bottom:1px solid rgba(23,17,34,.09)}
+.facts li b{flex:0 0 auto;min-width:80px;font-weight:400;color:var(--ink);letter-spacing:.02em}
+
+/* 样式 */
+.mosaic{margin-top:clamp(24px,3.6vw,44px);display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,1.5vw,18px)}
+.mcard{position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(23,17,34,.09);background:#0e0a19;
+  transition:transform .45s cubic-bezier(.2,.8,.2,1),border-color .45s,box-shadow .45s;
+  box-shadow:0 20px 46px -34px rgba(78,48,140,.55)}
+.mcard img{width:100%}
+.mcard:hover{transform:translateY(-5px);border-color:rgba(123,79,224,.35);box-shadow:0 28px 56px -30px rgba(78,48,140,.6)}
+.mcap{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  padding:30px 16px 14px;background:linear-gradient(0deg,rgba(9,6,18,.94),rgba(9,6,18,.5) 55%,transparent)}
+.mcap b{font-size:13.5px;font-weight:500;letter-spacing:.03em;color:#fff}
+.mcap span{font-size:10.5px;color:#c9bfda;letter-spacing:.08em;white-space:nowrap}
+
+/* 音源 chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:11.5px;letter-spacing:.04em;color:var(--muted);padding:7px 13px;border-radius:999px;
+  border:1px solid rgba(23,17,34,.12);background:#fff}
+.chip:hover{color:var(--lav2);border-color:rgba(123,79,224,.4);background:rgba(123,79,224,.05)}
+
+/* 下载 */
+.dl{position:relative;padding:clamp(52px,7.5vw,104px) var(--pad);border-top:1px solid rgba(23,17,34,.07);scroll-margin-top:20px}
+.dl-card{margin-top:clamp(24px,3.6vw,44px);border-radius:22px;border:1px solid rgba(23,17,34,.1);overflow:hidden;
+  display:grid;grid-template-columns:1.15fr .85fr;background:#fff;
+  box-shadow:0 30px 70px -50px rgba(78,48,140,.45)}
+.dl-left{padding:clamp(22px,3.2vw,40px);min-width:0;
+  background:radial-gradient(520px 260px at 6% 0%,rgba(163,118,255,.14),transparent 72%)}
+.dl-left h3{font-size:clamp(19px,2vw,25px);font-weight:400;letter-spacing:.03em;color:var(--ink)}
+.dl-left h3 span{color:var(--dim);font-size:.62em;letter-spacing:.08em;margin-left:8px;font-weight:300}
+.dl-left p{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.9}
+.dl-btns{margin-top:24px;display:flex;gap:10px;flex-wrap:wrap}
+.dl-hint{margin-top:12px;font-size:11.5px;color:var(--dim);line-height:1.8}
+.dl-hint a{color:var(--lav2);border-bottom:1px solid rgba(123,79,224,.35);padding-bottom:1px}
+.dl-info{padding:clamp(22px,3.2vw,40px);border-left:1px solid rgba(23,17,34,.08);display:flex;align-items:center;min-width:0}
+.dl-info dl{width:100%;display:grid;grid-template-columns:auto 1fr;gap:9px 16px;font-size:12px}
+.dl-info dt{color:var(--dim);letter-spacing:.04em;white-space:nowrap}
+.dl-info dd{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;word-break:break-word;min-width:0}
+
+/* 页脚 */
+.foot{position:relative;padding:clamp(38px,5.5vw,62px) var(--pad) clamp(26px,3.4vw,38px);border-top:1px solid rgba(23,17,34,.08);background:#faf7ff}
+.foot-grid{display:grid;grid-template-columns:1.5fr 1fr 1.2fr;gap:clamp(22px,3.4vw,48px);max-width:1180px}
+.foot-brand{display:flex;align-items:center;gap:10px;margin-bottom:13px}
+.foot-brand img{width:24px;height:24px;border-radius:7px}
+.foot-brand b{font-size:12px;letter-spacing:.26em;font-weight:700;color:var(--ink)}
+.foot p{font-size:11.5px;line-height:1.95;color:var(--dim)}
+.foot h4{font-size:10px;letter-spacing:.22em;color:var(--dim);font-weight:500;margin-bottom:11px}
+.foot ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+.foot ul a{font-size:12px;color:var(--muted)}
+.foot ul a:hover{color:var(--lav2)}
+.foot-base{max-width:1180px;margin:clamp(24px,3.4vw,38px) auto 0;padding-top:16px;border-top:1px solid rgba(23,17,34,.08);
+  display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:10.5px;color:#8b8299;letter-spacing:.04em}
+
+/* 入场 */
+.rv{opacity:0;transform:translate3d(0,22px,0);transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1)}
+.rv.on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .rv{opacity:1;transform:none;transition:none}
+  h1 span i{transform:none}
+  .band-track,.aurora i{animation:none}
+}
+
+/* 响应式 */
+@media (max-width:1023px){
+  .shell{grid-template-columns:1fr}
+  .rail{position:sticky;top:0;height:auto;flex-direction:row;align-items:center;gap:14px;
+    padding:9px 16px;padding-top:calc(9px + env(safe-area-inset-top));border-right:0;border-bottom:1px solid var(--line)}
+  .rail-top{flex-direction:row;align-items:center;gap:16px;flex:1 1 auto;min-width:0}
+  .brand img{width:26px;height:26px}
+  .brand em{display:none}
+  .idx{flex-direction:row;gap:16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .idx::-webkit-scrollbar{display:none}
+  .idx a{padding:5px 0;font-size:12px}
+  .idx a u,.idx a::before{display:none}
+  .rail-foot{flex:0 0 auto}
+  .rail-note{display:none}
+  .rail-cta{padding:8px 20px;font-size:12.5px}
+  .hero-grid{grid-template-columns:1fr;gap:28px}
+  .hero-shot{transform:none;box-shadow:0 20px 46px -34px rgba(78,48,140,.55)}
+  .row,.row.flip{grid-template-columns:1fr}
+  .row .media,.row .text,.row.flip .media,.row.flip .text{grid-column:1/-1;order:0}
+  .mosaic{grid-template-columns:1fr 1fr}
+  .dl-card{grid-template-columns:1fr}
+  .dl-info{border-left:0;border-top:1px solid rgba(23,17,34,.08)}
+  .foot-grid{grid-template-columns:1fr 1fr;gap:24px}
+  .foot-grid>div:first-child{grid-column:1/-1}
+  .sec,.dl{scroll-margin-top:64px}
+  .aurora i:nth-child(2){display:none}
+}
+@media (max-width:680px){
+  h1{font-size:clamp(33px,9.6vw,42px);line-height:1.18}
+  .hero{padding-top:clamp(26px,6vw,40px)}
+  .hero-sub{max-width:none}
+  .cta .btn{flex:1 1 auto;min-width:150px;padding:12px 18px}
+  .specs{font-size:10px;letter-spacing:.05em}
+  .specs li+li::before{margin:0 9px}
+  .idx{display:none}
+  .mosaic{grid-template-columns:1fr}
+  .hero,.sec,.dl,.foot{padding-left:16px;padding-right:16px}
+  .facts li b{min-width:74px}
+  .dl-btns .btn{flex:1 1 auto;min-width:0}
+  .dl-info dl{grid-template-columns:1fr;gap:1px 0}
+  .dl-info dt{margin-top:11px}
+  .dl-info dd{text-align:left}
+  .foot-grid{grid-template-columns:1fr}
+  .band-track span{font-size:10px;padding:0 16px}
+}
+</style>
+</head>
+<body>
+
+<div class="sky" aria-hidden="true"></div>
+<div class="aurora" aria-hidden="true"><i></i><i></i></div>
+
+<div class="shell">
+
+  <aside class="rail">
+    <div class="rail-top">
+      <a class="brand" href="#top">
+        <img src="assets/icon-120.png" alt="Joke 图标" width="31" height="31">
+        <div><b>JOKE</b><em>LYRICS ON SCREEN</em></div>
+      </a>
+      <nav class="idx" id="idx">
+        <a href="#lyric"><u>01</u>逐字</a>
+        <a href="#skins"><u>02</u>样式</a>
+        <a href="#mods"><u>03</u>模组</a>
+        <a href="#sources"><u>04</u>音源</a>
+        <a href="#theme"><u>05</u>主题</a>
+        <a href="#get"><u>06</u>下载</a>
+      </nav>
+    </div>
+    <div class="rail-foot">
+      <p class="rail-note">Android 7.0 以上<br>arm64-v8a · AGPL-3.0</p>
+      <a class="rail-cta" href="#get">下载</a>
+    </div>
+  </aside>
+
+  <main class="main" id="top">
+
+    <header class="hero">
+      <div class="hero-grid">
+        <div class="hero-in">
+          <p class="eyebrow"><s></s>ANDROID · 全屏歌词播放器</p>
+          <h1>
+            <span><i>一首歌，</i></span>
+            <span><i class="hl">正好一屏。</i></span>
+          </h1>
+          <p class="hero-sub">Joke 是 Android 上的全屏歌词播放器。歌词按单字计时，跟着音乐逐字亮起；样式、底色、字体、进出场都能自己调。</p>
+          <div class="cta">
+            <a class="btn btn-main" href="#get">下载 Android 版</a>
+            <a class="btn btn-line" href="https://github.com/Jokehjh/Joke-Android" target="_blank" rel="noopener">看源码</a>
+          </div>
+          <ul class="specs">
+            <li>v0.2.11</li>
+            <li>arm64-v8a</li>
+            <li>AGPL-3.0</li>
+            <li>基于 Folia 二次开发</li>
+          </ul>
+        </div>
+        <figure class="hero-shot">
+          <img src="assets/shot_player.webp" width="1600" height="900" alt="Joke 播放界面：封面、逐字歌词、进度条与频谱" fetchpriority="high" decoding="async">
+        </figure>
+      </div>
+    </header>
+
+    <div class="band" aria-hidden="true">
+      <div class="band-track" id="bandTrack">
+        <span>逐字跟拍</span><span>底字幕 1–3 行</span><span>竖屏与横屏</span><span>纸片 · 贴纸 · 霓虹街</span>
+        <span>模组可装可卸</span><span>五个音源</span><span>一句话配色</span><span>AGPL-3.0 开源</span>
+      </div>
+    </div>
+
+    <section class="sec" id="lyric">
+      <div class="sec-head rv">
+        <div class="kicker">01 — 逐字</div>
+        <h2>每个字，<b>都有自己的时间</b></h2>
+        <p class="sec-lead">歌词时间轴精确到单字，进场、停留、退场分开设。快歌不糊，慢歌不赶，副歌落在鼓点上。</p>
+      </div>
+      <div class="row">
+        <div class="media rv"><div class="frame"><img src="assets/shot_player.webp" width="1600" height="900" alt="逐字歌词的播放界面" loading="lazy" decoding="async"></div></div>
+        <div class="text rv">
+          <ul class="facts">
+            <li><b>逐字时间轴</b>每个字单独设进场与退场</li>
+            <li><b>底字幕</b>原文、翻译、罗马音，1–3 行</li>
+            <li><b>竖屏 / 横屏</b>单行走竖屏，长句留给横屏</li>
+            <li><b>歌词过滤</b>关键词、正则、来源，可批量清</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="skins">
+      <div class="sec-head rv">
+        <div class="kicker">02 — 样式</div>
+        <h2>三套样式，<b>换一种语气</b></h2>
+        <p class="sec-lead">纸片信笺、贴纸气泡、霓虹街景。全部在本地绘制，换样式不用联网，也不用重新加载歌词。</p>
+      </div>
+      <div class="mosaic">
+        <div class="mcard rv"><img src="assets/shot_paper.webp" width="900" height="507" alt="纸片信笺样式" loading="lazy" decoding="async"><div class="mcap"><b>纸片</b><span>暖白 · 信笺</span></div></div>
+        <div class="mcard rv"><img src="assets/shot_sticker.webp" width="900" height="507" alt="贴纸气泡样式" loading="lazy" decoding="async"><div class="mcap"><b>贴纸</b><span>彩色 · 弹入</span></div></div>
+        <div class="mcard rv"><img src="assets/shot_neon.webp" width="900" height="507" alt="霓虹街样式" loading="lazy" decoding="async"><div class="mcap"><b>霓虹街</b><span>暗底 · 红蓝</span></div></div>
+      </div>
+    </section>
+
+    <section class="sec" id="mods">
+      <div class="sec-head rv">
+        <div class="kicker">03 — 模组</div>
+        <h2>四类模组，<b>装和卸都一步</b></h2>
+        <p class="sec-lead">音源、背景、样式、导出分开装。列表里标了是官方认证还是社区出品，卸载后不留文件。</p>
+      </div>
+      <div class="row flip">
+        <div class="media rv"><div class="frame"><img src="assets/shot_mods.webp" width="1400" height="788" alt="模组列表：音源、背景、样式、导出四类" loading="lazy" decoding="async"></div></div>
+        <div class="text rv">
+          <ul class="facts">
+            <li><b>四类分开</b>音源 / 背景 / 样式 / 导出</li>
+            <li><b>标明来源</b>官方认证与社区出品并排显示</li>
+            <li><b>装与卸</b>安装前问一次权限，卸完回出厂</li>
+            <li><b>可发布</b>自己写的模组也能上传给别人装</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="sources">
+      <div class="sec-head rv">
+        <div class="kicker">04 — 音源</div>
+        <h2>五个来源，<b>一个搜索框</b></h2>
+        <p class="sec-lead">网易云、酷狗、QQ 音乐、自建 Navidrome、手机本地库，共用一个搜索框。歌单、专辑、歌手结构与原来一致，点结果直接播放。</p>
+      </div>
+      <div class="row">
+        <div class="media rv"><div class="frame"><img src="assets/shot_sources.webp" width="1400" height="788" alt="音源列表：网易云、酷狗、QQ 音乐、Navidrome、本地音乐" loading="lazy" decoding="async"></div></div>
+        <div class="text rv">
+          <div class="chips">
+            <span class="chip">网易云</span><span class="chip">酷狗</span><span class="chip">QQ 音乐</span>
+            <span class="chip">Navidrome</span><span class="chip">本地音乐</span>
+          </div>
+          <ul class="facts">
+            <li><b>同框检索</b>五源结果一起出来，按相关度排</li>
+            <li><b>自建库直连</b>局域网里的 Navidrome 也能用</li>
+            <li><b>本地扫描</b>封面与歌词自动配对</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="theme">
+      <div class="sec-head rv">
+        <div class="kicker">05 — 主题</div>
+        <h2>一句话，<b>出一整套配色</b></h2>
+        <p class="sec-lead">描述氛围，得到整套色卡：歌词、封面、进度条、控件一起换，不是只染一个标题。</p>
+      </div>
+      <div class="row flip">
+        <div class="media rv"><div class="frame"><img src="assets/shot_theme.webp" width="1400" height="788" alt="按一句话生成的整套配色方案" loading="lazy" decoding="async"></div></div>
+        <div class="text rv">
+          <ul class="facts">
+            <li><b>一句描述</b>「雨夜的城市，蓝紫，霓虹」</li>
+            <li><b>整屏生效</b>歌词、封面、控件同一套色</li>
+            <li><b>可保存</b>满意的配色存成样式，下次直接用</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="dl" id="get">
+      <div class="sec-head rv">
+        <div class="kicker">06 — 下载</div>
+        <h2>下载安装</h2>
+      </div>
+      <div class="dl-card rv">
+        <div class="dl-left">
+          <h3>Joke v0.2.11<span>17.0 MB</span></h3>
+          <p>Android 7.0 及以上，64 位设备（arm64-v8a）。安装包与源码同源，SHA-256 可在下方核对；装之前请在系统里允许安装未知来源应用。</p>
+          <div class="dl-btns">
+            <a class="btn btn-main" id="dlApk" href="assets/Joke-0.2.11-vc584.apk" download="Joke-0.2.11-vc584.apk" type="application/vnd.android.package-archive">下载 APK</a>
+            <a class="btn btn-line" href="https://github.com/Jokehjh/Joke-Android/releases/tag/v0.2.11" target="_blank" rel="noopener">版本说明</a>
+          </div>
+          <p class="dl-hint" id="dlHint">点完没有反应？直接用备用链接：<a href="https://github.com/Jokehjh/Joke-Android/releases/download/v0.2.11/Joke-0.2.11-vc584.apk" rel="noopener">GitHub Releases</a>。</p>
+        </div>
+        <div class="dl-info">
+          <dl>
+            <dt>版本</dt><dd>0.2.11 / 584</dd>
+            <dt>架构</dt><dd>arm64-v8a</dd>
+            <dt>最低系统</dt><dd>Android 7.0 · API 24</dd>
+            <dt>包名</dt><dd>io.github.jokehjh.joke</dd>
+            <dt>SHA-256</dt><dd>0cf2f9bb…22aa8c0e</dd>
+            <dt>许可</dt><dd>AGPL-3.0</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <div class="foot-grid">
+        <div>
+          <div class="foot-brand"><img src="assets/icon-120.png" alt="Joke" width="24" height="24"><b>JOKE</b></div>
+          <p>Android 全屏歌词播放器。<br>v0.2.11 · arm64-v8a · AGPL-3.0</p>
+        </div>
+        <div>
+          <h4>项目</h4>
+          <ul>
+            <li><a href="https://github.com/Jokehjh/Joke-Android" target="_blank" rel="noopener">源码仓库</a></li>
+            <li><a href="https://github.com/Jokehjh/Joke-Android/releases" target="_blank" rel="noopener">版本发布</a></li>
+            <li><a href="https://github.com/chthollyphile/folia-major" target="_blank" rel="noopener">上游项目</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>说明</h4>
+          <p>Joke 是基于 Folia for Android（上游 chthollyphile/folia-major）的个人二次开发版本，按 AGPL-3.0 发布，上游提交历史与作者署名完整保留。</p>
+        </div>
+      </div>
+      <div class="foot-base">
+        <span>© 2026 Jokehjh · AGPL-3.0</span>
+        <span>非商业个人项目</span>
+      </div>
+    </footer>
+
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var fine = window.matchMedia("(pointer:fine)").matches;
+
+  requestAnimationFrame(function(){ document.body.classList.add("ready"); });
+
+  var band = document.getElementById("bandTrack");
+  if(band && !reduce) band.innerHTML += band.innerHTML;
+
+  var rvs = [].slice.call(document.querySelectorAll(".rv"));
+  if("IntersectionObserver" in window && !reduce){
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(e.isIntersecting){ e.target.classList.add("on"); io.unobserve(e.target); }
+      });
+    },{threshold:.12, rootMargin:"0px 0px -6% 0px"});
+    rvs.forEach(function(el,i){ el.style.transitionDelay = ((i%3)*60) + "ms"; io.observe(el); });
+  } else {
+    rvs.forEach(function(el){ el.classList.add("on"); });
+  }
+
+  var links = [].slice.call(document.querySelectorAll("#idx a"));
+  var secs = links.map(function(a){
+    var el = document.getElementById(a.getAttribute("href").slice(1));
+    return el ? {el:el, a:a} : null;
+  }).filter(Boolean);
+  if(secs.length && "IntersectionObserver" in window){
+    var io2 = new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(!e.isIntersecting) return;
+        secs.forEach(function(s){ s.a.classList.toggle("on", s.el === e.target); });
+      });
+    },{rootMargin:"-42% 0px -48% 0px"});
+    secs.forEach(function(s){ io2.observe(s.el); });
+  }
+
+  /* 只有桌面指针才做跟随，触屏不动，省性能 */
+  if(!reduce && fine){
+    var shot = document.querySelector(".hero-shot");
+    if(shot){
+      var tx=0,ty=0,cx=0,cy=0,raf=null;
+      var loop = function(){
+        cx += (tx-cx)*.07; cy += (ty-cy)*.07;
+        shot.style.transform = "perspective(1400px) rotateY(" + (-4 + cx).toFixed(2) + "deg) rotateX(" + cy.toFixed(2) + "deg)";
+        if(Math.abs(tx-cx)>.02 || Math.abs(ty-cy)>.02){ raf = requestAnimationFrame(loop); } else { raf = null; }
+      };
+      window.addEventListener("mousemove", function(e){
+        tx = (e.clientX/window.innerWidth - .5) * 4;
+        ty = (e.clientY/window.innerHeight - .5) * 3;
+        if(!raf) raf = requestAnimationFrame(loop);
+      }, {passive:true});
+    }
+  }
+
+  /* 下载：立刻给反馈，10 秒没动静换备用直链 */
+  var dl = document.getElementById("dlApk"), hint = document.getElementById("dlHint");
+  if(dl){
+    dl.addEventListener("click", function(){
+      dl.textContent = "正在下载…";
+      setTimeout(function(){ dl.textContent = "下载 APK"; }, 4000);
+      setTimeout(function(){
+        if(hint) hint.innerHTML = "还没开始？<a href=\"https://github.com/Jokehjh/Joke-Android/releases/download/v0.2.11/Joke-0.2.11-vc584.apk\" rel=\"noopener\">点这里用 GitHub 直链</a>。";
+      }, 10000);
+    });
+  }
+})();
+</script>
+</body>
+</html>
