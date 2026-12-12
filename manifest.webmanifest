@@ -1,6 +1,6 @@
 {
-  "name": "Joke · Android 全屏歌词播放器",
-  "short_name": "Joke",
+  "name": "幻湖 · Android 全屏歌词播放器",
+  "short_name": "幻湖",
   "description": "歌词按单字计时逐字亮起，三套样式，模组可装可卸，五个音源共用一个搜索框。",
   "start_url": "./",
   "scope": "./",
